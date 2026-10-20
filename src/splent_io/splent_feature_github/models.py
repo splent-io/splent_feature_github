@@ -5,7 +5,11 @@ from splent_framework.db import db
 
 
 class Github(db.Model):
-    """The GitHub account on a user's profile. Same table as uvlhub's."""
+    """The GitHub account on a user's profile.
+
+    The table keeps the name and columns of the application this feature was
+    ported from, so an existing database carries over as is.
+    """
 
     id = db.Column(db.Integer, primary_key=True)
     github_id = db.Column(db.Integer, unique=True, nullable=False)
@@ -20,7 +24,7 @@ class Github(db.Model):
 
 
 class UserProfileGithubMixin:
-    """profile.get_github(), as in uvlhub, applied to profile's UserProfile."""
+    """profile.get_github(), applied to profile's UserProfile."""
 
     def get_github(self):
         record = Github.query.filter_by(profile_id=self.id).first()

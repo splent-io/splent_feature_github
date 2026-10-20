@@ -1,7 +1,13 @@
 """Template hooks for splent_feature_github.
 
-uvlhub offers GitHub first on the login page, and shows the linked account
-or a "Connect GitHub" link first on the edit-profile page.
+GitHub offers itself first on the login page (auth's auth.login.providers)
+and on the sign-up page when the product has one (signup's
+signup.providers). On the edit-profile page it shows the linked account, or
+a "Connect GitHub" link, first among the sections below the form
+(profile's profile.edit.sections).
+
+Every slot is filled by name, so a product without signup simply has no
+sign-up page to show the button on.
 """
 
 from flask import render_template, request
@@ -9,10 +15,15 @@ from flask_login import current_user
 
 from splent_framework.hooks.template_hooks import register_template_hook
 
+# Before ORCID, which takes 20, in every slot both of them fill.
+ORDER = 10
+
 
 def github_login_button():
     from splent_io.splent_feature_auth.routes import safe_next_url
 
+    # The login and the sign-up both carry where the reader was heading, in
+    # the query string and, after a failed post, in their form.
     next_url = safe_next_url(request.form.get("next") or request.args.get("next"))
     return render_template("hooks/github_login_button.html", next_url=next_url)
 
@@ -31,5 +42,6 @@ def github_profile_row():
     return render_template("hooks/github_profile_row.html", identity=identity)
 
 
-register_template_hook("auth.login.providers", github_login_button, order=10)
-register_template_hook("profile.edit.identities", github_profile_row, order=10)
+register_template_hook("auth.login.providers", github_login_button, order=ORDER)
+register_template_hook("signup.providers", github_login_button, order=ORDER)
+register_template_hook("profile.edit.sections", github_profile_row, order=ORDER)

@@ -143,7 +143,7 @@ class GithubService(BaseService):
                 return user, None
 
             # 2. Never link to an existing account by email. GitHub has verified
-            # the address, but uvlhub never verified the account's own email (a
+            # the address, but nothing verified the account's own email (a
             # password signup or an ORCID sign-in can claim any address), so
             # linking would hand this GitHub user someone else's account, or the
             # other way round. Linking goes through the connect flow instead.
@@ -169,8 +169,8 @@ class GithubService(BaseService):
                 github_login=github_login,
                 profile_id=profile.id,
             )
-            # uvlhub left the username out here (only the connect flow kept it),
-            # so the profile showed the numeric id after a GitHub sign-up.
+            # The username goes in here too, not only in the connect flow, or the
+            # profile would show the numeric id after a GitHub sign-up.
             self.identities.add_identity(
                 user.id,
                 PROVIDER,

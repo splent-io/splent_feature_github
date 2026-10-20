@@ -2,11 +2,48 @@
 
 The `github` feature of a [SPLENT](https://splent.io) product line.
 
-A SPLENT feature is a Python package that a product composes with others:
-its models, routes, services, templates and hooks are registered when the
+Sign in and sign up with GitHub, and connect a GitHub account to an account
+from its profile. A new account takes the email GitHub shares, or else the
+verified primary address of the GitHub account, and the name it gives. A
+GitHub account always signs in to the account it is linked to, and never to
+an existing account because the email matches. It needs `auth`, `profile`
+and `identities`, which keeps the linked accounts and the shared OAuth
+registry.
+
+A SPLENT feature is a Python package that a product composes with others.
+Its models, routes, services, templates and hooks are registered when the
 product starts. What this feature provides and requires is listed in the
 `[tool.splent.contract]` section of `pyproject.toml`, which
 `splent feature:contract --write` keeps in sync with the source.
+
+## Settings
+
+| Setting | Default | What it is |
+|---|---|---|
+| `GITHUB_CLIENT_ID` | empty | The client id of the OAuth app registered at https://github.com/settings/developers |
+| `GITHUB_CLIENT_SECRET` | empty | Its secret |
+
+Without both, GitHub sign-in fails with a message and the app logs a warning
+at startup.
+
+## Where it shows
+
+It fills the slots other features open, by name, so it composes with
+whatever the product has and overrides nothing.
+
+| Slot | Opened by | What GitHub draws |
+|---|---|---|
+| `auth.login.providers` | auth | The GitHub button, under "or continue with" |
+| `signup.providers` | signup, when the product has it | The same button, after the sign-up form |
+| `profile.edit.sections` | profile | The linked account with a disconnect button, or a "Connect GitHub" link |
+
+It takes order 10 in all three, before ORCID's 20. The button carries where
+the reader was heading (`?next=`), and only a path on this site. The
+disconnect button opens identities' modal.
+
+## Translations
+
+The edit-profile row ships with a Spanish catalog.
 
 ## Use it in a product
 

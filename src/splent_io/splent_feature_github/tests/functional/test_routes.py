@@ -1,12 +1,12 @@
 """HTTP tests for GitHub sign-in and the connect flow.
 
-Ported from uvlhub's github and account-linking suites. The OAuth boundary
-is mocked: GithubService.github_client is replaced by a fake client and
-get_github_user_info returns the userinfo the test chooses.
+The OAuth boundary is mocked: GithubService.github_client is replaced by a
+fake client and get_github_user_info returns the userinfo the test chooses.
 """
 
 from unittest.mock import MagicMock, PropertyMock, patch
 
+import pytest
 from flask import redirect
 
 from splent_io.splent_feature_auth.repositories import UserRepository
@@ -91,13 +91,60 @@ def _providers(test_client, user_id):
 # --- entry points -------------------------------------------------------
 
 
+def _providers_block(html, block):
+    """The buttons in the providers block of the page (login-providers,
+    signup-providers): the block holds a label and links, no div of its
+    own, so it ends at the first closing div."""
+    assert block in html, f"no {block} block on the page"
+    start = html.index(block)
+    return html[start : html.index("</div>", start)]
+
+
+def _sections(html):
+    """What profile's edit page draws below its form, to the end of the page."""
+    assert "profile-sections" in html, "no sections below the profile form"
+    return html[html.index("profile-sections") :]
+
+
+def _signup_page(test_client, query=""):
+    if "signup.show_signup_form" not in test_client.application.view_functions:
+        pytest.skip("this product has no sign-up page")
+    return test_client.get(f"/signup/{query}").get_data(as_text=True)
+
+
+def _heading_to_team(html):
+    # url_for may or may not escape the slash in a query value.
+    return "/github/login?next=/team" in html or "/github/login?next=%2Fteam" in html
+
+
 def test_login_page_offers_github_before_orcid(test_client):
     body = test_client.get("/login").data.decode()
 
-    assert "/github/login" in body
-    assert "btn-github" in body
-    if "/orcid/login-email" in body:
-        assert body.index("/github/login") < body.index("/orcid/login-email")
+    block = _providers_block(body, "login-providers")
+    assert "/github/login" in block
+    assert "btn-github" in block
+    assert body.index('name="submit"') < body.index("btn-github")
+    if "/orcid/login-email" in block:
+        assert block.index("/github/login") < block.index("/orcid/login-email")
+
+
+def test_signup_page_offers_github_after_the_form(test_client):
+    html = _signup_page(test_client)
+
+    block = _providers_block(html, "signup-providers")
+    assert "/github/login" in block
+    assert "btn-github" in block
+    assert html.index("</form>", html.index('name="submit"')) < html.index("btn-github")
+    if "/orcid/login-email" in block:
+        assert block.index("/github/login") < block.index("/orcid/login-email")
+
+
+def test_the_buttons_keep_where_the_reader_was_heading(test_client):
+    login = test_client.get("/login?next=/team").get_data(as_text=True)
+    signup = _signup_page(test_client, "?next=/team")
+
+    assert _heading_to_team(_providers_block(login, "login-providers"))
+    assert _heading_to_team(_providers_block(signup, "signup-providers"))
 
 
 def test_github_login_redirects_to_github(test_client):
@@ -232,9 +279,44 @@ def test_profile_edit_after_github_login_shows_editable_fields_and_the_other_pro
     # name pre-filled from GitHub, surname left blank for the user to complete
     assert 'name="name"' in body and "Grace Hopper" in body
     assert 'name="surname"' in body
-    assert 'data-provider="github"' in body
-    assert "gracehopper" in body
+    sections = _sections(body)
+    assert 'data-provider="github"' in sections
+    assert "gracehopper" in sections
     assert "/account/connect/github" not in body
     if "/orcid/login-email" in test_client.get("/login").data.decode():
-        # ORCID is not linked yet, so its connect entry point is offered
-        assert "/account/connect/orcid" in body
+        # ORCID is not linked yet, so its connect entry point is offered,
+        # after GitHub's row
+        assert "/account/connect/orcid" in sections
+        assert sections.index('data-identity="github"') < sections.index(
+            'data-identity="orcid"'
+        )
+
+
+def test_the_github_row_speaks_spanish(test_client, test_app, monkeypatch):
+    supported = list(test_app.config.get("BABEL_SUPPORTED_LOCALES") or ["en"])
+    if "es" not in supported:
+        monkeypatch.setitem(
+            test_app.config, "BABEL_SUPPORTED_LOCALES", [*supported, "es"]
+        )
+    _signup_with_email(test_client)
+    _login(test_client)
+    with test_client.session_transaction() as session:
+        session["locale"] = "es"
+
+    sections = _sections(test_client.get("/profile/edit").data.decode())
+
+    assert "Conectar GitHub" in sections
+
+
+def test_the_github_row_is_a_section_below_the_profile_form(test_client):
+    _signup_with_email(test_client)
+    _login(test_client)
+
+    body = test_client.get("/profile/edit").data.decode()
+
+    sections = _sections(body)
+    assert 'data-identity="github"' in sections
+    assert "/account/connect/github" in sections
+    # Outside the profile form: the row has links and buttons of its own.
+    profile_form_end = body.index("</form>", body.index('name="surname"'))
+    assert profile_form_end < body.index('data-identity="github"')

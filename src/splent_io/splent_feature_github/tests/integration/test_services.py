@@ -1,7 +1,4 @@
-"""Service-level tests for GitHub sign-in and account linking.
-
-Ported from uvlhub's account-linking and github suites.
-"""
+"""Service-level tests for GitHub sign-in and account linking."""
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock, PropertyMock, patch
@@ -157,7 +154,7 @@ def test_get_or_create_user_handles_integrity_error_gracefully(clean_database):
 
 
 def test_github_login_never_joins_an_existing_account_by_email(clean_database):
-    """GitHub verified the address, but uvlhub never verified the account's."""
+    """GitHub verified the address, but nothing verified the account's."""
     account = _signup_with_email()
 
     user, err = GithubService().get_or_create_user(GITHUB_INFO)

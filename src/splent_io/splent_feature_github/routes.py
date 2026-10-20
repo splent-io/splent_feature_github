@@ -94,7 +94,7 @@ def authorize():
     return redirect(next_url or landing_url())
 
 
-# ── Connecting GitHub to the signed-in account (uvlhub's profile route) ──────
+# ── Connecting GitHub to the signed-in account ───────────────────────────────
 
 
 @github_bp.route("/account/connect/github")
