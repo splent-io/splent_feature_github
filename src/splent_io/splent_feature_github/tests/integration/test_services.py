@@ -253,3 +253,71 @@ def test_email_account_connects_both_providers_and_they_resolve_to_it(
     assert _providers(account.id) == {"orcid", "github"}
     # the original email credentials still belong to the same account
     assert UserRepository().get_by_email(EMAIL).check_password(PASSWORD) is True
+
+
+# --- a product without signup opens no accounts ------------------------
+
+
+@pytest.fixture
+def without_signup(test_app, monkeypatch):
+    """The product as if it did not install signup, which opens
+    registration."""
+    monkeypatch.delitem(test_app.blueprints, "signup", raising=False)
+
+
+def test_with_signup_an_unlinked_github_account_opens_an_account(
+    test_app, clean_database
+):
+    if "signup" not in test_app.blueprints:
+        pytest.skip("the product does not install signup")
+
+    user, err = GithubService().get_or_create_user(GITHUB_INFO)
+
+    assert err is None
+    assert user is not None
+    assert UserRepository().count() == 1
+
+
+def test_without_signup_an_unlinked_github_account_opens_no_account(
+    clean_database, without_signup
+):
+    user, err = GithubService().get_or_create_user(GITHUB_INFO)
+
+    assert user is None
+    assert "administrator" in err
+    assert "GitHub" in err
+    assert UserRepository().count() == 0
+    assert GithubRepository().get_by_github_id(GITHUB_INFO["id"]) is None
+
+
+def test_without_signup_the_refusal_says_nothing_about_an_existing_account(
+    clean_database, without_signup
+):
+    """The same words whether or not GitHub's email has an account here."""
+    _, free = GithubService().get_or_create_user(GITHUB_INFO)
+    _signup_with_email()
+
+    _, taken = GithubService().get_or_create_user(GITHUB_INFO)
+
+    assert taken == free
+
+
+def test_without_signup_a_linked_github_account_still_signs_in(
+    clean_database, without_signup
+):
+    account = _signup_with_email()
+    GithubService().link_identity(account, GITHUB_INFO)
+
+    user, err = GithubService().get_or_create_user(GITHUB_INFO)
+
+    assert err is None
+    assert user.id == account.id
+
+
+def test_without_signup_github_can_still_be_connected(clean_database, without_signup):
+    account = _signup_with_email()
+
+    user, err = GithubService().link_identity(account, GITHUB_INFO)
+
+    assert err is None and user.id == account.id
+    assert _providers(account.id) == {"github"}

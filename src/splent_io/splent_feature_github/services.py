@@ -12,6 +12,46 @@ from splent_io.splent_feature_identities.services import IdentitiesService
 from splent_io.splent_feature_profile.repositories import UserProfileRepository
 
 PROVIDER = "github"
+# The name people know the provider by, in the messages they read.
+PROVIDER_NAME = "GitHub"
+
+# The refusal in a product without signup, when identities is too old to
+# word it (see new_account_refusal).
+CLOSED_REGISTRATION_FALLBACK = (
+    "New accounts are opened by an administrator. Ask an administrator for access."
+)
+
+
+def opens_accounts(identities=None) -> bool:
+    """Whether signing in with GitHub may open a new account here.
+
+    identities decides, for every provider alike: only a product that
+    installs signup opens accounts. registration_is_open is new in the
+    identities released with this version of github. Against an older
+    identities, which has no such method, the same question is asked here
+    (is signup's blueprint registered) instead of raising AttributeError.
+    """
+    identities = IdentitiesService() if identities is None else identities
+    if hasattr(identities, "registration_is_open"):
+        return identities.registration_is_open()
+    return "signup" in current_app.blueprints
+
+
+def new_account_refusal(identities=None) -> str | None:
+    """None when signing in with GitHub may open an account here, otherwise
+    the translated message that refuses it.
+
+    The message is identities', the same for every provider.
+    closed_registration_message is new in the identities released with this
+    version of github, so against an older one, which has no such method,
+    the refusal is a plain English sentence instead of an AttributeError.
+    """
+    identities = IdentitiesService() if identities is None else identities
+    if opens_accounts(identities):
+        return None
+    if hasattr(identities, "closed_registration_message"):
+        return identities.closed_registration_message(PROVIDER_NAME)
+    return CLOSED_REGISTRATION_FALLBACK
 
 
 def register_github_client(app):
@@ -42,6 +82,9 @@ class GithubService(BaseService):
     @property
     def github_client(self):
         return oauth_for(current_app).create_client(PROVIDER)
+
+    def new_account_refusal(self) -> str | None:
+        return new_account_refusal(self.identities)
 
     def get_github_user_info(self, token):
         try:
@@ -142,7 +185,14 @@ class GithubService(BaseService):
             if user:
                 return user, None
 
-            # 2. Never link to an existing account by email. GitHub has verified
+            # 2. A product without signup is closed: an administrator opens
+            # its accounts, and GitHub is not a way around that. Asked before
+            # the email, so the refusal says nothing about who has an account.
+            refusal = self.new_account_refusal()
+            if refusal:
+                return None, refusal
+
+            # 3. Never link to an existing account by email. GitHub has verified
             # the address, but nothing verified the account's own email (a
             # password signup or an ORCID sign-in can claim any address), so
             # linking would hand this GitHub user someone else's account, or the
@@ -153,7 +203,7 @@ class GithubService(BaseService):
                     "and connect GitHub from your profile."
                 )
 
-            # 3. Create new user if nothing found
+            # 4. Create new user if nothing found
             user = self.user_repository.create(
                 commit=False,
                 password=secrets.token_urlsafe(24),

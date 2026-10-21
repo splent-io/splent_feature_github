@@ -40,7 +40,7 @@ routes     = ["/account/connect/github", "/github/authorize", "/github/login"]
 blueprints = ["github_bp"]
 models     = ["Github"]
 commands   = []
-hooks      = ["auth.login.providers", "profile.edit.sections", "signup.providers"]
+hooks      = ["auth.login.providers", "layout.head.css", "profile.edit.sections", "signup.providers"]
 services   = ["GithubService"]
 signals    = []
 translations = ["es"]
@@ -56,7 +56,7 @@ signals  = ["identity-disconnected"]
 services  = ["GithubService"]
 templates = ["hooks/github_login_button.html", "hooks/github_profile_row.html"]
 models    = ["Github"]
-hooks     = ["auth.login.providers", "profile.edit.sections", "signup.providers"]
+hooks     = ["auth.login.providers", "layout.head.css", "profile.edit.sections", "signup.providers"]
 routes    = true
 
 # ── Configuration ─────────────────────────────────────────────────────────────

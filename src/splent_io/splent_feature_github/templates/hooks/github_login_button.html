@@ -1,8 +1,7 @@
-{# In auth.login.providers and signup.providers. GitHub's own dark grey is
-   set on the element, so the button looks like GitHub's in any shell. A
-   product that wants another look styles .btn-github with !important. #}
+{# In auth.login.providers and signup.providers. GitHub's dark grey comes
+   from assets/css/github.css (.btn-github), so the button looks like
+   GitHub's in any shell. #}
 <a href="{{ url_for('github.login', next=next_url) if next_url else url_for('github.login') }}"
-class="btn btn-github d-flex align-items-center"
-style="background-color: #24292f; border-color: #24292f; color: #fff;">
+class="btn btn-github d-flex align-items-center">
     GitHub
 </a>

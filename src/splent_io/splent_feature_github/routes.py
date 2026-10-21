@@ -71,18 +71,24 @@ def authorize():
         return redirect(url_for("profile.edit_profile"))
 
     github_id = user_info.get("id")
-    # get_github_user_info already falls back to the verified primary email;
-    # if GitHub still gave us nothing and this account is unknown, bounce to
-    # login rather than create an account without an email.
-    if not user_info.get("email") and not service.identities.get_identity(
-        "github", github_id
-    ):
-        flash(
-            "GitHub did not share a verified email, so we could not create your account. "
-            "Make a primary email verified on GitHub, or sign in with email or ORCID.",
-            "danger",
-        )
-        return _back_to_login(next_url)
+    if not service.identities.get_identity("github", github_id):
+        # Linked to nobody, so this sign-in would open an account. A product
+        # without signup refuses it here, whatever GitHub shared.
+        refusal = service.new_account_refusal()
+        if refusal:
+            flash(refusal, "danger")
+            return _back_to_login(next_url)
+
+        # get_github_user_info already falls back to the verified primary
+        # email; if GitHub still gave us nothing, bounce to login rather than
+        # create an account without an email.
+        if not user_info.get("email"):
+            flash(
+                "GitHub did not share a verified email, so we could not create your account. "
+                "Make a primary email verified on GitHub, or sign in with email or ORCID.",
+                "danger",
+            )
+            return _back_to_login(next_url)
 
     user, err = service.get_or_create_user(user_info)
     if err:

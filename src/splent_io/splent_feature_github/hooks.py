@@ -8,10 +8,15 @@ a "Connect GitHub" link, first among the sections below the form
 
 Every slot is filled by name, so a product without signup simply has no
 sign-up page to show the button on.
+
+GitHub's colours are in assets/css/github.css. The public shell loads it
+from the asset registry (see __init__.py), and the app shell, which does not
+render the registry, through its layout.head.css slot.
 """
 
-from flask import render_template, request
+from flask import render_template, request, url_for
 from flask_login import current_user
+from markupsafe import Markup
 
 from splent_framework.hooks.template_hooks import register_template_hook
 
@@ -42,6 +47,12 @@ def github_profile_row():
     return render_template("hooks/github_profile_row.html", identity=identity)
 
 
+def github_stylesheet():
+    href = url_for("github.assets", subfolder="css", filename="github.css")
+    return Markup(f'<link rel="stylesheet" href="{href}">')
+
+
 register_template_hook("auth.login.providers", github_login_button, order=ORDER)
 register_template_hook("signup.providers", github_login_button, order=ORDER)
 register_template_hook("profile.edit.sections", github_profile_row, order=ORDER)
+register_template_hook("layout.head.css", github_stylesheet)
