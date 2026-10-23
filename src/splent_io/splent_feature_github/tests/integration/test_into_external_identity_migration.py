@@ -35,7 +35,7 @@ def _load(filename):
 
 
 FIRST = _load("7ace6050fb3f_splent_feature_github.py")
-MIGRATION = _load("github0002_into_external_identity.py")
+MIGRATION = _load("github0002_into_ext_identity.py")
 
 
 def _run(module, step):

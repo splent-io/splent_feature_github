@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 FEATURE = Path(__file__).resolve().parents[2]
-MIGRATION = FEATURE / "migrations" / "versions" / "github0002_into_external_identity.py"
+MIGRATION = FEATURE / "migrations" / "versions" / "github0002_into_ext_identity.py"
 
 EARLY = datetime(2023, 1, 1)
 LATE = datetime(2025, 1, 1)
@@ -26,7 +26,7 @@ def _load():
 def test_it_follows_the_first_revision():
     m = _load()
 
-    assert m.revision == "github0002_into_external_identity"
+    assert m.revision == "github0002_into_ext_identity"
     assert m.down_revision == "7ace6050fb3f"
 
 

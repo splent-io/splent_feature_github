@@ -70,13 +70,13 @@ holds for every provider.
 Earlier versions kept every linked GitHub account twice: in
 `external_identity`, which signs people in, and in a `github` table keyed by
 profile, which only `get_github()` read and nothing called.
-`github0002_into_external_identity` folds the table into
-`external_identity` and drops it, and `get_github()` goes with it. Each row
-becomes the account's GitHub identity (its numeric id as text, its login as
-the username), or completes the one it already has. A row that would lose a
-link or give it to another account stops the migration before anything
-changes, and the message names the rows. The downgrade puts the table back
-with a row for every GitHub identity of an account with a profile.
+`github0002_into_ext_identity` folds the table into `external_identity` and
+drops it, and `get_github()` goes with it. Each row becomes the account's
+GitHub identity (its numeric id as text, its login as the username), or
+completes the one it already has. A row that would lose a link or give it to
+another account stops the migration before anything changes, and the
+message names the rows. The downgrade puts the table back with a row for
+every GitHub identity of an account with a profile.
 
 ## Translations
 

@@ -24,7 +24,7 @@ links to another GitHub account.
 The downgrade puts the table back with a row for every GitHub identity of
 an account that has a profile, and leaves external_identity as it is.
 
-Revision ID: github0002_into_external_identity
+Revision ID: github0002_into_ext_identity
 Revises: 7ace6050fb3f
 """
 
@@ -33,7 +33,7 @@ import sys
 import sqlalchemy as sa
 from alembic import op
 
-revision = "github0002_into_external_identity"
+revision = "github0002_into_ext_identity"
 down_revision = "7ace6050fb3f"
 branch_labels = None
 depends_on = None
