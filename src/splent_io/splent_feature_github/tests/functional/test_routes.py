@@ -262,9 +262,25 @@ def test_a_typed_address_is_not_verified(test_client, test_app, github, mailbox)
     github.emails = []
 
     _sign_up(test_client, name="Grace", email="typed@example.com")
+    # Where the product confirms addresses, the account waits for the link
+    # mailed to it, and GitHub once more.
+    links = [
+        found.group(1)
+        for _to, _subject, body in mailbox.to("typed@example.com")
+        for found in [
+            re.search(r"https?://[^/\s]+(/account/complete-signup/\S+)", body)
+        ]
+        if found
+    ]
+    if links:
+        assert _account(test_client, "typed@example.com") is None
+        test_client.get(links[-1])
+        test_client.get("/github/authorize?code=x&state=y")
 
     account = _account(test_client, "typed@example.com")
     assert account is not None
+    assert _logged_in_user_id(test_client) == str(account.id)
+    # Confirmed here, if at all: GitHub verified none of it.
     assert _identity(test_client).provider_email_verified is None
 
 
