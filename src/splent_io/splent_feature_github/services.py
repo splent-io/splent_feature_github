@@ -2,8 +2,8 @@
 
 identities runs the sign-in, the callback, the connect and the opening of
 a new account for every provider. What only GitHub knows is here: its
-endpoints, its scope, and how to read who signed in from its API, the
-verified address included.
+endpoints, its scope (GITHUB_SCOPE), and how to read who signed in from
+its API, the verified address included.
 """
 
 from flask import current_app
@@ -21,6 +21,9 @@ PROVIDER = "github"
 # The name people know the provider by, in the messages they read.
 PROVIDER_NAME = "GitHub"
 API = "https://api.github.com/"
+#: What the sign-in asks GitHub for when GITHUB_SCOPE says nothing. user:email
+#: is what lets /user/emails say which addresses GitHub verified.
+DEFAULT_SCOPE = "user:email"
 
 
 def verified_email(emails) -> str | None:
@@ -72,7 +75,8 @@ def github_url(identity) -> str | None:
 
 
 def github_provider(config=None) -> OAuthProvider:
-    """GitHub as a provider of identities' flow."""
+    """GitHub as a provider of identities' flow, with GITHUB_SCOPE."""
+    config = config if config is not None else current_app.config
     return OAuthProvider(
         name=PROVIDER,
         label=PROVIDER_NAME,
@@ -82,7 +86,7 @@ def github_provider(config=None) -> OAuthProvider:
         client_id_setting="GITHUB_CLIENT_ID",
         client_secret_setting="GITHUB_CLIENT_SECRET",
         fetch_account=fetch_github_account,
-        scope="user:email",
+        scope=(config.get("GITHUB_SCOPE") or DEFAULT_SCOPE).strip(),
         api_base_url=API,
         account_url=github_url,
     )

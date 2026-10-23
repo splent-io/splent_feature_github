@@ -4,14 +4,14 @@ The `github` feature of a [SPLENT](https://splent.io) product line.
 
 Sign in and sign up with GitHub, and connect a GitHub account to an account
 from its profile. identities runs the sign-in for every provider, and this
-feature describes GitHub to it: its endpoints, its scope, and how to read
-who signed in from its API, the verified address included. A new account
-takes an address GitHub verified (from `/user/emails`, the primary one
-first, never the public one on `/user`) and the name it gives, and the
-person adds the surname before it is opened. A GitHub account always signs
-in to the account it is linked to, and never to an existing account because
-the email matches. It needs `auth`, `profile` and `identities`, which keeps
-the linked accounts.
+feature describes GitHub to it: its endpoints, its scope (`GITHUB_SCOPE`),
+and how to read who signed in from its API, the verified address included.
+A new account takes an address GitHub verified (from `/user/emails`, the
+primary one first, never the public one on `/user`) and the name it gives,
+and the person adds the surname before it is opened. A GitHub account
+always signs in to the account it is linked to, and never to an existing
+account because the email matches. It needs `auth`, `profile` and
+`identities`, which keeps the linked accounts.
 
 A SPLENT feature is a Python package that a product composes with others.
 Its models, routes, services, templates and hooks are registered when the
@@ -25,6 +25,7 @@ product starts. What this feature provides and requires is listed in the
 |---|---|---|
 | `GITHUB_CLIENT_ID` | empty | The client id of the OAuth app registered at https://github.com/settings/developers |
 | `GITHUB_CLIENT_SECRET` | empty | Its secret |
+| `GITHUB_SCOPE` | `user:email` | What the sign-in asks GitHub for. `user:email` lets `/user/emails` say which addresses GitHub verified; without it every new account asks for an address, which then has to be confirmed by mail |
 
 Without both, GitHub sign-in is off: the app logs a warning at start, and
 whoever tries is told it is not available. The callback registered with

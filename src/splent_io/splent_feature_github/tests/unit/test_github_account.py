@@ -140,7 +140,7 @@ def test_the_account_links_to_its_page_by_login():
 
 
 def test_the_provider_github_describes():
-    provider = github_provider()
+    provider = github_provider({})
 
     assert provider.name == "github"
     assert provider.label == "GitHub"
@@ -162,3 +162,21 @@ def test_github_joins_the_products_registry():
     assert client.client_kwargs["scope"] == "user:email"
     assert client.client_kwargs["default_timeout"] > 0
     assert oauth_provider("github", app).label == "GitHub"
+
+
+def test_the_scope_is_read_from_the_settings(monkeypatch):
+    from splent_io.splent_feature_github.config import inject_config
+
+    monkeypatch.delenv("GITHUB_SCOPE", raising=False)
+    app = Flask(__name__)
+    inject_config(app)
+    assert app.config["GITHUB_SCOPE"] == "user:email"
+
+    monkeypatch.setenv("GITHUB_SCOPE", " read:user user:email ")
+    app = Flask(__name__)
+    inject_config(app)
+    register_github(app)
+
+    assert oauth_client("github", app).client_kwargs["scope"] == (
+        "read:user user:email"
+    )

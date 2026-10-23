@@ -51,7 +51,7 @@ docker     = []
 features = ["auth", "identities", "profile"]
 features_manual = ["profile"]
 features_optional = ["signup"]
-env_vars = ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
+env_vars = ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "GITHUB_SCOPE"]
 signals  = []
 
 [tool.splent.contract.extensible]
@@ -81,3 +81,7 @@ routes    = true
 # and whoever tries is told it is not available.
 GITHUB_CLIENT_ID = ""
 GITHUB_CLIENT_SECRET = ""
+# What the sign-in asks GitHub for. user:email lets GitHub say which of the
+# person's addresses it verified; without it every new account asks for an
+# address, which then has to be confirmed by mail.
+GITHUB_SCOPE = "user:email"
