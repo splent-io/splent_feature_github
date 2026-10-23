@@ -2,8 +2,8 @@
 github feature configuration.
 
 The OAuth app registered at https://github.com/settings/developers.
-Without both values GitHub sign-in is disabled (the redirect fails and the
-user is sent back to the login page with a message).
+Without both values GitHub sign-in is off: the app logs a warning at start,
+and whoever tries is told it is not available.
 """
 
 import os

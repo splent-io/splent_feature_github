@@ -34,29 +34,30 @@ cli_version = "1.25.1"
 # registration time, which have no literal path to find in source).
 [tool.splent.contract]
 description = "Sign in and sign up with GitHub, and connect a GitHub account to an account from its profile"
-archetype = "full"
+archetype = "light"
 
 [tool.splent.contract.provides]
 routes     = ["/account/connect/github", "/github/authorize", "/github/login"]
 blueprints = ["github_bp"]
-models     = ["Github"]
+models     = []
 commands   = []
 hooks      = ["auth.login.providers", "layout.head.css", "profile.edit.sections", "signup.providers"]
-services   = ["GithubService"]
+services   = []
 signals    = []
 translations = ["es"]
 docker     = []
 
 [tool.splent.contract.requires]
 features = ["auth", "identities", "profile"]
+features_manual = ["profile"]
 features_optional = ["signup"]
 env_vars = ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
-signals  = ["identity-disconnected"]
+signals  = []
 
 [tool.splent.contract.extensible]
-services  = ["GithubService"]
+services  = []
 templates = ["hooks/github_login_button.html", "hooks/github_profile_row.html"]
-models    = ["Github"]
+models    = []
 hooks     = ["auth.login.providers", "layout.head.css", "profile.edit.sections", "signup.providers"]
 routes    = true
 
@@ -76,7 +77,7 @@ routes    = true
 # product's port offset, so two products can run at once.
 [tool.splent.config]
 # The OAuth app registered at https://github.com/settings/developers.
-# Without both values GitHub sign-in fails with a message and the app logs a
-# warning.
+# Without both values GitHub sign-in is off: the app logs a warning at start,
+# and whoever tries is told it is not available.
 GITHUB_CLIENT_ID = ""
 GITHUB_CLIENT_SECRET = ""

@@ -1,54 +1,31 @@
 """HTTP tests for GitHub sign-in and the connect flow.
 
-The OAuth boundary is mocked: GithubService.github_client is replaced by a
-fake client and get_github_user_info returns the userinfo the test chooses.
+identities runs the round trip; these tests go through GitHub's own
+addresses with GitHub simulated (conftest.py): the OAuth client the flow
+gets answers the token exchange, /user and /user/emails as the test
+chooses, so everything from the button to the account is exercised.
 """
 
 import re
 from types import SimpleNamespace
-from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
-from flask import redirect, render_template, url_for
+from flask import render_template, url_for
 from splent_framework.assets.asset_registry import get_assets
 from splent_framework.hooks.template_hooks import get_template_hooks
 
 from splent_io.splent_feature_auth.repositories import UserRepository
-from splent_io.splent_feature_github.services import GithubService
 from splent_io.splent_feature_identities.repositories import (
     ExternalIdentityRepository,
 )
 from splent_io.splent_feature_profile.repositories import UserProfileRepository
+from splent_io.splent_feature_profile.services import UserProfileService
 
+# The primary address the simulated GitHub verified (conftest.py).
 EMAIL = "grace@example.com"
 PASSWORD = "secret-123456"
-GITHUB_INFO = {
-    "id": 707070,
-    "login": "gracehopper",
-    "name": "Grace Hopper",
-    "email": EMAIL,
-}
-
-
-def _fake_client(token_error=None):
-    client = MagicMock()
-    client.authorize_redirect.return_value = redirect(
-        "https://github.com/login/oauth/authorize"
-    )
-    if token_error:
-        client.authorize_access_token.side_effect = token_error
-    else:
-        client.authorize_access_token.return_value = {"access_token": "token123"}
-    return client
-
-
-def _patch_client(client=None):
-    return patch.object(
-        GithubService,
-        "github_client",
-        new_callable=PropertyMock,
-        return_value=client or _fake_client(),
-    )
+GITHUB_ID = "707070"
+COMPLETE = "/account/complete-signup"
 
 
 def _logged_in_user_id(test_client):
@@ -56,28 +33,31 @@ def _logged_in_user_id(test_client):
         return sess.get("_user_id")
 
 
-def _signup_with_email(test_client):
+def _signup_with_email(test_client, email=EMAIL):
     with test_client.application.app_context():
-        user = UserRepository().create(email=EMAIL, password=PASSWORD, active=True)
+        user = UserRepository().create(email=email, password=PASSWORD, active=True)
         UserProfileRepository().create(user_id=user.id, name="Grace", surname="Hopper")
         return user.id
 
 
-def _login(test_client):
-    test_client.post("/login", data={"email": EMAIL, "password": PASSWORD})
+def _login(test_client, email=EMAIL):
+    test_client.post("/login", data={"email": email, "password": PASSWORD})
 
 
-def _github_authorize(test_client, user_info, *, session_updates=None, error=None):
-    with test_client.session_transaction() as sess:
-        for key, value in (session_updates or {}).items():
-            sess[key] = value
-    with (
-        _patch_client(),
-        patch.object(
-            GithubService, "get_github_user_info", return_value=(user_info, error)
-        ),
-    ):
-        return test_client.get("/github/authorize?code=x&state=y")
+def _github_round_trip(test_client, path="/github/login"):
+    """The button, GitHub, and its callback."""
+    test_client.get(path)
+    return test_client.get("/github/authorize?code=x&state=y")
+
+
+def _connect(test_client):
+    return _github_round_trip(test_client, "/account/connect/github")
+
+
+def _sign_up(test_client, **form):
+    """A GitHub sign-in that opens an account, through its last step."""
+    _github_round_trip(test_client)
+    return test_client.post(COMPLETE, data={"surname": "Hopper", **form})
 
 
 def _count_users(test_client):
@@ -85,11 +65,29 @@ def _count_users(test_client):
         return UserRepository().count()
 
 
+def _identity(test_client, provider_id=GITHUB_ID):
+    with test_client.application.app_context():
+        return ExternalIdentityRepository().get_by_provider_id("github", provider_id)
+
+
 def _providers(test_client, user_id):
     with test_client.application.app_context():
         return {
             i.provider for i in ExternalIdentityRepository().get_all_by_user(user_id)
         }
+
+
+def _flashes(test_client):
+    with test_client.session_transaction() as sess:
+        return [message for _category, message in sess.get("_flashes", [])]
+
+
+def _account(test_client, email=EMAIL):
+    with test_client.application.app_context():
+        users = UserRepository()
+        return users.get_by_email(email, active=True) or users.get_by_email(
+            email, active=False
+        )
 
 
 # --- entry points -------------------------------------------------------
@@ -128,8 +126,8 @@ def test_login_page_offers_github_before_orcid(test_client):
     assert "/github/login" in block
     assert "btn-github" in block
     assert body.index('name="submit"') < body.index("btn-github")
-    if "/orcid/login-email" in block:
-        assert block.index("/github/login") < block.index("/orcid/login-email")
+    if "/orcid/login" in block:
+        assert block.index("/github/login") < block.index("/orcid/login")
 
 
 def test_signup_page_offers_github_after_the_form(test_client):
@@ -137,10 +135,9 @@ def test_signup_page_offers_github_after_the_form(test_client):
 
     block = _providers_block(html, "signup-providers")
     assert "/github/login" in block
-    assert "btn-github" in block
     assert html.index("</form>", html.index('name="submit"')) < html.index("btn-github")
-    if "/orcid/login-email" in block:
-        assert block.index("/github/login") < block.index("/orcid/login-email")
+    if "/orcid/login" in block:
+        assert block.index("/github/login") < block.index("/orcid/login")
 
 
 def test_the_buttons_keep_where_the_reader_was_heading(test_client):
@@ -151,146 +148,246 @@ def test_the_buttons_keep_where_the_reader_was_heading(test_client):
     assert _heading_to_team(_providers_block(signup, "signup-providers"))
 
 
-def test_github_login_redirects_to_github(test_client):
-    with _patch_client():
-        response = test_client.get("/github/login")
+def test_github_login_redirects_to_github_with_its_callback(test_client, github):
+    response = test_client.get("/github/login")
 
     assert response.status_code == 302
     assert response.location.startswith("https://github.com/login/oauth/authorize")
+    assert github.redirect_uri.endswith("/github/authorize")
 
 
-def test_github_login_stores_next_url_in_session(test_client):
-    with _patch_client():
-        test_client.get("/github/login?next=/team")
+def test_without_credentials_github_is_not_available(test_client):
+    response = test_client.get("/github/login")
 
-    with test_client.session_transaction() as sess:
-        assert sess["github_next_url"] == "/team"
-
-
-# --- the callback -------------------------------------------------------
+    assert response.location.endswith("/login")
+    assert _flashes(test_client) == ["Signing in with GitHub is not available here."]
 
 
-def test_authorize_handles_access_token_exception(test_client):
-    with _patch_client(_fake_client(token_error=Exception("bad state"))):
-        response = test_client.get("/github/authorize?code=x&state=y")
+# --- sign-in ------------------------------------------------------------
 
-    assert response.status_code == 302
-    assert "/login" in response.location
+
+def test_an_unlinked_account_asks_for_the_details_of_a_new_one(test_client, github):
+    response = _github_round_trip(test_client)
+
+    assert response.location.endswith(COMPLETE)
     assert _count_users(test_client) == 0
+    assert github.requests == ["user", "user/emails"]
+
+    html = test_client.get(COMPLETE).get_data(as_text=True)
+    assert "You signed in with GitHub as gracehopper" in html
+    # GitHub verified the address: the account takes it, nobody types one.
+    assert 'name="email"' not in html
+    assert f"Your account will use {EMAIL}" in html
+    # The name is GitHub's; the surname is for the person to give.
+    assert 'value="Grace Hopper"' in html
 
 
-def test_authorize_handles_userinfo_error(test_client):
-    response = _github_authorize(test_client, None, error="GitHub is down")
+def test_a_verified_address_opens_an_active_account_and_signs_in(
+    test_client, github, mailbox
+):
+    response = _sign_up(test_client, name="Grace")
 
-    assert response.status_code == 302
-    assert "/login" in response.location
-    assert _count_users(test_client) == 0
+    account = _account(test_client)
+    assert account.active is True
+    assert _logged_in_user_id(test_client) == str(account.id)
+    assert "/login" not in response.location
+    identity = _identity(test_client)
+    assert identity.user_id == account.id
+    assert identity.provider_username == "gracehopper"
+    assert identity.provider_email_verified == EMAIL
+    with test_client.application.app_context():
+        profile = UserProfileService().get_by_user_id(account.id)
+        assert (profile.name, profile.surname) == ("Grace", "Hopper")
 
 
-def test_authorize_creates_the_account_and_logs_in(test_client):
-    response = _github_authorize(test_client, GITHUB_INFO)
-
-    assert response.status_code == 302
-    assert _count_users(test_client) == 1
-    assert _logged_in_user_id(test_client) is not None
-
-
-def test_authorize_returns_existing_user_on_second_login(test_client):
-    _github_authorize(test_client, GITHUB_INFO)
-    first = _logged_in_user_id(test_client)
+def test_the_second_sign_in_returns_to_the_same_account(test_client, github, mailbox):
+    _sign_up(test_client, name="Grace")
+    account_id = _logged_in_user_id(test_client)
     test_client.get("/logout")
 
-    _github_authorize(test_client, GITHUB_INFO)
+    response = _github_round_trip(test_client, "/github/login?next=/team")
 
-    assert _logged_in_user_id(test_client) == first
+    assert _logged_in_user_id(test_client) == account_id
+    assert response.location.endswith("/team")
     assert _count_users(test_client) == 1
 
 
-def test_authorize_redirects_to_next_url_when_safe(test_client):
-    response = _github_authorize(
-        test_client, GITHUB_INFO, session_updates={"github_next_url": "/team"}
-    )
+def test_a_renamed_github_account_keeps_its_link(test_client, github, mailbox):
+    _sign_up(test_client, name="Grace")
+    test_client.get("/logout")
+    github.user["login"] = "amazinggrace"
 
-    assert response.location.endswith("/team")
+    _github_round_trip(test_client)
+
+    assert _identity(test_client).provider_username == "amazinggrace"
 
 
-def test_authorize_ignores_unsafe_next_url(test_client):
-    response = _github_authorize(
-        test_client,
-        GITHUB_INFO,
-        session_updates={"github_next_url": "https://evil.example/"},
+def test_an_offsite_next_url_is_ignored(test_client, github, mailbox):
+    _sign_up(test_client, name="Grace")
+    test_client.get("/logout")
+
+    response = _github_round_trip(
+        test_client, "/github/login?next=https://evil.example/"
     )
 
     assert "evil.example" not in response.location
 
 
-def test_github_callback_with_the_email_of_an_existing_account_is_refused(
-    test_client,
-):
+def test_a_verified_address_with_an_account_opens_nothing(test_client, github, mailbox):
+    """GitHub verified the address, but nothing proves the account here
+    is the same person's: no account is opened, and nothing is linked."""
     account_id = _signup_with_email(test_client)
 
-    response = _github_authorize(test_client, GITHUB_INFO)
+    response = _sign_up(test_client, name="Grace")
 
-    assert "/login" in response.location
+    assert response.location.endswith("/login")
     assert _logged_in_user_id(test_client) is None
     assert _count_users(test_client) == 1
     assert _providers(test_client, account_id) == set()
+    [message] = _flashes(test_client)
+    assert message.startswith("We could not open an account with these details.")
+    assert EMAIL not in message
 
 
-def test_github_callback_without_any_email_does_not_create_an_orphan_account(
-    test_client,
-):
-    response = _github_authorize(
-        test_client, {"id": 121212, "login": "noemail", "name": "No Email"}
-    )
+def test_without_a_verified_address_one_is_asked_for(test_client, github, mailbox):
+    github.emails = [{"email": "x@example.com", "primary": True, "verified": False}]
 
-    assert "/login" in response.location
-    assert _count_users(test_client) == 0
+    _github_round_trip(test_client)
+    html = test_client.get(COMPLETE).get_data(as_text=True)
+
+    assert 'name="email"' in html
+
+
+def test_a_typed_address_is_not_verified(test_client, test_app, github, mailbox):
+    github.emails = []
+
+    _sign_up(test_client, name="Grace", email="typed@example.com")
+
+    account = _account(test_client, "typed@example.com")
+    assert account is not None
+    assert _identity(test_client).provider_email_verified is None
+
+
+def test_emails_github_refuses_to_list_are_none(test_client, github, mailbox):
+    github.status["user/emails"] = 403
+
+    _github_round_trip(test_client)
+
+    assert 'name="email"' in test_client.get(COMPLETE).get_data(as_text=True)
+
+
+def test_a_callback_github_does_not_confirm_signs_nobody_in(test_client, github):
+    github.token_error = ValueError("bad_verification_code")
+
+    response = _github_round_trip(test_client)
+
+    assert response.location.endswith("/login")
+    assert _flashes(test_client) == [
+        "GitHub did not confirm the sign-in. Please try again."
+    ]
+
+
+def test_github_rate_limiting_is_told(test_client, github):
+    github.status["user"] = 429
+
+    response = _github_round_trip(test_client)
+
+    assert response.location.endswith("/login")
+    assert _flashes(test_client) == [
+        "GitHub is rate limiting requests. Please try again in a minute."
+    ]
+
+
+@pytest.mark.parametrize("user_id", [None, "707070", True])
+def test_an_answer_without_a_numeric_id_opens_nothing(test_client, github, user_id):
+    github.user["id"] = user_id
+
+    response = _github_round_trip(test_client)
+
+    assert response.location.endswith("/login")
+    assert _flashes(test_client) == [
+        "GitHub did not say who you are. Please try again."
+    ]
 
 
 # --- connect flow -------------------------------------------------------
 
 
-def test_connect_github_while_logged_in_with_email(test_client):
+def test_connect_github_requires_login(test_client):
+    response = test_client.get("/account/connect/github")
+
+    assert "/login" in response.location
+
+
+def test_connect_github_while_logged_in_with_email(test_client, github):
     account_id = _signup_with_email(test_client)
     _login(test_client)
 
-    with _patch_client():
-        test_client.get("/account/connect/github")
-    with test_client.session_transaction() as sess:
-        assert sess.get("github_connect_mode") is True
-    response = _github_authorize(test_client, GITHUB_INFO)
+    response = _connect(test_client)
 
     assert response.location.endswith("/profile/edit")
+    assert _count_users(test_client) == 1
     assert _providers(test_client, account_id) == {"github"}
-    with test_client.application.app_context():
-        profile = UserRepository().get_by_id(account_id).profile
-        assert profile.get_github() == GITHUB_INFO["login"]
+    # GitHub's verified address is the account's own: kept as its proof.
+    assert _identity(test_client).provider_email_verified == EMAIL
+
+
+def test_connecting_a_github_account_with_another_address_keeps_no_proof(
+    test_client, github
+):
+    _signup_with_email(test_client, "work@example.com")
+    _login(test_client, "work@example.com")
+
+    _connect(test_client)
+
+    assert _identity(test_client).provider_email_verified is None
+
+
+def test_a_github_account_linked_elsewhere_cannot_be_connected(
+    test_client, github, mailbox
+):
+    _sign_up(test_client, name="Grace")
+    test_client.get("/logout")
+    other = _signup_with_email(test_client, "other@example.com")
+    _login(test_client, "other@example.com")
+
+    _connect(test_client)
+
+    assert _providers(test_client, other) == set()
+    assert any(
+        "already connected to another account" in m for m in _flashes(test_client)
+    )
+
+
+def test_disconnecting_github_stops_it_from_signing_in(test_client, github):
+    account_id = _signup_with_email(test_client)
+    _login(test_client)
+    _connect(test_client)
+
+    test_client.post(f"/account/disconnect/github/{GITHUB_ID}")
+    test_client.get("/logout")
+    response = _github_round_trip(test_client)
+
+    assert _providers(test_client, account_id) == set()
+    assert response.location.endswith(COMPLETE)
 
 
 # --- edit profile -------------------------------------------------------
 
 
-def test_profile_edit_after_github_login_shows_editable_fields_and_the_other_providers(
-    test_client,
-):
-    _github_authorize(test_client, GITHUB_INFO)  # logs the new user in
+def test_the_profile_shows_the_linked_account_as_a_link(test_client, github):
+    _signup_with_email(test_client)
+    _login(test_client)
+    _connect(test_client)
 
-    response = test_client.get("/profile/edit")
+    body = test_client.get("/profile/edit").data.decode()
 
-    assert response.status_code == 200
-    body = response.data.decode()
-    # name pre-filled from GitHub, surname left blank for the user to complete
-    assert 'name="name"' in body and "Grace Hopper" in body
-    assert 'name="surname"' in body
     sections = _sections(body)
     assert 'data-provider="github"' in sections
-    assert "gracehopper" in sections
+    assert 'href="https://github.com/gracehopper"' in sections
     assert "/account/connect/github" not in body
-    if "/orcid/login-email" in test_client.get("/login").data.decode():
-        # ORCID is not linked yet, so its connect entry point is offered,
-        # after GitHub's row
-        assert "/account/connect/orcid" in sections
+    if "/account/connect/orcid" in sections:
+        # ORCID is not linked, so its connect entry is offered, after GitHub.
         assert sections.index('data-identity="github"') < sections.index(
             'data-identity="orcid"'
         )
@@ -336,46 +433,18 @@ def without_signup(test_app, monkeypatch):
     monkeypatch.delitem(test_app.blueprints, "signup", raising=False)
 
 
-def _flashes(test_client):
-    with test_client.session_transaction() as sess:
-        return [message for _category, message in sess.get("_flashes", [])]
-
-
-def test_with_signup_an_unlinked_github_account_opens_an_account(test_client, test_app):
-    if "signup" not in test_app.blueprints:
-        pytest.skip("the product does not install signup")
-
-    _github_authorize(test_client, GITHUB_INFO)
-
-    assert _count_users(test_client) == 1
-    assert _logged_in_user_id(test_client) is not None
-
-
 def test_without_signup_an_unlinked_github_account_opens_no_account(
-    test_client, without_signup
+    test_client, github, without_signup
 ):
-    response = _github_authorize(test_client, GITHUB_INFO)
+    response = _github_round_trip(test_client)
 
-    assert response.status_code == 302
     assert response.location.endswith("/login")
     assert _count_users(test_client) == 0
-    assert _logged_in_user_id(test_client) is None
     assert any("Ask an administrator for access" in m for m in _flashes(test_client))
 
 
-def test_without_signup_a_github_account_without_email_hears_the_same(
-    test_client, without_signup
-):
-    """Asking for a verified email would promise an account it cannot have."""
-    _github_authorize(test_client, {"id": 121212, "login": "noemail", "name": "N"})
-
-    flashes = _flashes(test_client)
-    assert any("Ask an administrator for access" in m for m in flashes)
-    assert not any("verified email" in m for m in flashes)
-
-
 def test_without_signup_the_refusal_speaks_spanish(
-    test_client, test_app, monkeypatch, without_signup
+    test_client, test_app, monkeypatch, github, without_signup
 ):
     supported = list(test_app.config.get("BABEL_SUPPORTED_LOCALES") or ["en"])
     if "es" not in supported:
@@ -385,34 +454,31 @@ def test_without_signup_the_refusal_speaks_spanish(
     with test_client.session_transaction() as sess:
         sess["locale"] = "es"
 
-    _github_authorize(test_client, GITHUB_INFO)
+    _github_round_trip(test_client)
 
     assert any("Pide acceso a un administrador" in m for m in _flashes(test_client))
 
 
 def test_without_signup_a_linked_github_account_still_signs_in(
-    test_client, without_signup
+    test_client, github, without_signup
 ):
     account_id = _signup_with_email(test_client)
     _login(test_client)
-    _github_authorize(
-        test_client, GITHUB_INFO, session_updates={"github_connect_mode": True}
-    )
+    _connect(test_client)
     test_client.get("/logout")
 
-    response = _github_authorize(test_client, GITHUB_INFO)
+    _github_round_trip(test_client)
 
-    assert response.status_code == 302
     assert _logged_in_user_id(test_client) == str(account_id)
 
 
-def test_without_signup_github_can_still_be_connected(test_client, without_signup):
+def test_without_signup_github_can_still_be_connected(
+    test_client, github, without_signup
+):
     account_id = _signup_with_email(test_client)
     _login(test_client)
-    with _patch_client():
-        test_client.get("/account/connect/github")
 
-    response = _github_authorize(test_client, GITHUB_INFO)
+    response = _connect(test_client)
 
     assert response.location.endswith("/profile/edit")
     assert _providers(test_client, account_id) == {"github"}
@@ -436,13 +502,17 @@ def test_the_button_carries_no_inline_style(test_client):
 @pytest.mark.parametrize("linked", [False, True])
 def test_the_profile_row_carries_no_inline_style(test_app, linked):
     identity = (
-        SimpleNamespace(provider_id="707070", provider_username="gracehopper")
+        SimpleNamespace(provider_id=GITHUB_ID, provider_username="gracehopper")
         if linked
         else None
     )
 
     with test_app.test_request_context():
-        html = render_template("hooks/github_profile_row.html", identity=identity)
+        html = render_template(
+            "hooks/github_profile_row.html",
+            identity=identity,
+            github_url="https://github.com/gracehopper" if linked else None,
+        )
 
     assert 'data-identity="github"' in html
     assert "style=" not in html

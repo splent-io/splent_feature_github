@@ -2,9 +2,9 @@
 
 GitHub offers itself first on the login page (auth's auth.login.providers)
 and on the sign-up page when the product has one (signup's
-signup.providers). On the edit-profile page it shows the linked account, or
-a "Connect GitHub" link, first among the sections below the form
-(profile's profile.edit.sections).
+signup.providers). On the edit-profile page it shows the linked account, as a
+link to it on GitHub, or a "Connect GitHub" link, first among the sections
+below the form (profile's profile.edit.sections).
 
 Every slot is filled by name, so a product without signup simply has no
 sign-up page to show the button on.
@@ -34,17 +34,15 @@ def github_login_button():
 
 
 def github_profile_row():
+    from splent_io.splent_feature_github.services import PROVIDER, github_url
     from splent_io.splent_feature_identities.services import IdentitiesService
 
-    identity = next(
-        (
-            i
-            for i in IdentitiesService().identities_of(current_user.id)
-            if i.provider == "github"
-        ),
-        None,
+    identity = IdentitiesService().identity_of(current_user.id, PROVIDER)
+    return render_template(
+        "hooks/github_profile_row.html",
+        identity=identity,
+        github_url=github_url(identity) if identity else None,
     )
-    return render_template("hooks/github_profile_row.html", identity=identity)
 
 
 def github_stylesheet():
