@@ -3,6 +3,12 @@ from splent_framework.fixtures.fixtures import *  # noqa: F401,F403
 import pytest
 from flask import redirect
 
+# A sign-in with GitHub opens an account only where the product installs
+# signup (identities' registration_is_open), which github does not require.
+# The tests that open one run with signup, and the neutral app of the
+# release gate holds it because the tests import it.
+from splent_io.splent_feature_signup import signup_bp  # noqa: F401
+
 #: What GitHub's /user answers, unless a test says otherwise.
 USER = {"id": 707070, "login": "gracehopper", "name": "Grace Hopper", "email": None}
 #: And its /user/emails: the primary address, verified.
