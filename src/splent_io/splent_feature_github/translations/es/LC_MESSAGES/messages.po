@@ -31,3 +31,5 @@ msgstr "Desconectar"
 msgid "Connect GitHub"
 msgstr "Conectar GitHub"
 
+msgid "Set a password to disconnect it"
+msgstr "Establece una contraseña para desconectarla"

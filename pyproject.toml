@@ -48,7 +48,7 @@ translations = ["es"]
 docker     = []
 
 [tool.splent.contract.requires]
-features = ["auth", "identities", "profile"]
+features = ["auth>=1.23.0", "identities>=0.3.0", "profile"]
 features_manual = ["profile"]
 features_optional = ["signup"]
 env_vars = ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "GITHUB_SCOPE"]

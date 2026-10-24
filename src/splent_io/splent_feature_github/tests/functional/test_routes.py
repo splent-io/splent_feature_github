@@ -277,7 +277,8 @@ def test_a_typed_address_is_not_verified(test_client, test_app, github, mailbox)
     ]
     if links:
         assert _account(test_client, "typed@example.com") is None
-        test_client.get(links[-1])
+        # The link opens a page with a button, which goes on to GitHub.
+        test_client.post(links[-1])
         test_client.get("/github/authorize?code=x&state=y")
 
     account = _account(test_client, "typed@example.com")
@@ -516,6 +517,42 @@ def test_the_button_carries_no_inline_style(test_client):
     html = test_client.get("/login").get_data(as_text=True)
 
     assert "style=" not in _tag_with_class(html, "btn-github")
+
+
+def test_an_account_github_opened_sets_a_password_before_disconnecting_it(
+    test_client, github, mailbox
+):
+    """Nobody knows its password, so GitHub is its only way in: the row
+    offers a password first, and the disconnect is refused."""
+    _sign_up(test_client, name="Grace")
+    account = _account(test_client)
+    assert account.has_usable_password is False
+    assert (account.account_origin, account.email_verified_via) == (
+        "github",
+        "github",
+    )
+
+    page = test_client.get("/profile/edit").get_data(as_text=True)
+    refused = test_client.post(f"/account/disconnect/github/{GITHUB_ID}")
+
+    assert "data-set-password-first" in page
+    assert "github-identity__disconnect" not in page
+    assert refused.location.endswith("/account#password")
+    assert _providers(test_client, account.id) == {"github"}
+
+
+@pytest.mark.parametrize("can_disconnect", [False, True])
+def test_the_row_offers_a_password_before_the_last_way_in(test_app, can_disconnect):
+    with test_app.test_request_context():
+        html = render_template(
+            "hooks/github_profile_row.html",
+            identity=SimpleNamespace(provider_id=GITHUB_ID, provider_username="g"),
+            github_url="https://github.com/g",
+            can_disconnect=can_disconnect,
+        )
+
+    assert ("github-identity__disconnect" in html) is can_disconnect
+    assert ("data-set-password-first" in html) is not can_disconnect
 
 
 @pytest.mark.parametrize("linked", [False, True])

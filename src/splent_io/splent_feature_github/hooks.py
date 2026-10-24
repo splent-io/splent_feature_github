@@ -37,11 +37,16 @@ def github_profile_row():
     from splent_io.splent_feature_github.services import PROVIDER, github_url
     from splent_io.splent_feature_identities.services import IdentitiesService
 
-    identity = IdentitiesService().identity_of(current_user.id, PROVIDER)
+    identities = IdentitiesService()
+    identity = identities.identity_of(current_user.id, PROVIDER)
     return render_template(
         "hooks/github_profile_row.html",
         identity=identity,
         github_url=github_url(identity) if identity else None,
+        # The only way the account signs in is not disconnected: the row
+        # offers to set a password first.
+        can_disconnect=identity is not None
+        and identities.keeps_a_way_in(current_user, PROVIDER, identity.provider_id),
     )
 
 

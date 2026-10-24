@@ -1,8 +1,9 @@
 {# A section of profile's edit page (profile.edit.sections), below the
    profile form. The login links to the account on GitHub. The disconnect
    button opens identities' modal, which posts the provider and account id
-   it carries. The colours are in assets/css/github.css, and the mark is
-   drawn in currentColor. #}
+   it carries; for the only way the account signs in, a link to set a
+   password comes first. The colours are in assets/css/github.css, and the
+   mark is drawn in currentColor. #}
 {% if identity %}
 <div class="mb-4 profile-identity" data-identity="github">
     <label class="form-label fw-semibold">GitHub</label>
@@ -15,12 +16,18 @@
         {% else %}
         <span class="github-identity__value">{{ identity.provider_id }}</span>
         {% endif %}
+        {% if can_disconnect %}
         <button type="button" class="btn btn-sm p-0 github-identity__disconnect" title="{{ _('Disconnect') }}" aria-label="{{ _('Disconnect') }}" data-bs-toggle="modal" data-bs-target="#disconnectModal" data-provider="github" data-provider-id="{{ identity.provider_id }}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
         </button>
+        {% else %}
+        {# The only way the account signs in: a password of its own comes
+           first, on My account, and then it can be disconnected. #}
+        <a class="ms-auto small github-identity__set-password" href="{{ url_for('auth.my_account', _anchor='password') }}" data-set-password-first>{{ _('Set a password to disconnect it') }}</a>
+        {% endif %}
     </div>
 </div>
 {% else %}
