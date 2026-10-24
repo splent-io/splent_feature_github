@@ -85,3 +85,15 @@ GITHUB_CLIENT_SECRET = ""
 # person's addresses it verified; without it every new account asks for an
 # address, which then has to be confirmed by mail.
 GITHUB_SCOPE = "user:email"
+
+# ── Parameters ────────────────────────────────────────────────────────────────
+# The type of each key above, which product:validate checks a product's
+# value against and the framework (1.22.0 and later) resolves at boot:
+# default < product < environment. An older framework ignores it. deploy:
+# the deployment's .env decides it; derivation: the product decides it, and
+# an environment that changes it is drift. A secret never goes in a
+# committed file: product:validate refuses it in the product's pyproject.
+[tool.splent.config_schema]
+GITHUB_CLIENT_ID = { type = "str", bind = "deploy", help = "The client ID of the OAuth app registered at https://github.com/settings/developers." }
+GITHUB_CLIENT_SECRET = { type = "secret", help = "The client secret of that OAuth app." }
+GITHUB_SCOPE = { type = "str", bind = "derivation", help = "What the sign-in asks GitHub for." }
