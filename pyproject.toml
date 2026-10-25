@@ -11,7 +11,6 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-
 ]
 
 [tool.setuptools]
@@ -25,13 +24,6 @@ exclude = ["*.tests", "*.tests.*"]
 [tool.splent]
 cli_version = "1.25.1"
 
-# ── Feature Contract (auto-generated) ────────────────────────────────────────
-# Run `splent feature:contract --write` to refresh it from the source.
-# A refresh keeps description, category, tags, env,
-# requires.features_manual (dependencies invisible to static analysis),
-# requires.features_optional (what the scan infers is added to it)
-# and provides.routes_manual (routes built from configuration at
-# registration time, which have no literal path to find in source).
 [tool.splent.contract]
 description = "Sign in and sign up with GitHub, and connect a GitHub account to an account from its profile"
 archetype = "light"
@@ -61,20 +53,6 @@ models    = []
 hooks     = ["auth.login.providers", "layout.head.css", "profile.edit.sections", "signup.providers"]
 routes    = true
 
-# ── Configuration ─────────────────────────────────────────────────────────────
-# What this feature reads from the environment, and what it falls back to.
-# One line per variable, the value being the default.
-#
-# This is where a default belongs, whether or not the feature ships a
-# container: docker/.env.example only exists for features that bring a
-# service, and a setting is not infrastructure. A product overrides any of
-# these in its own [tool.splent.config]; it never copies the ones it agrees
-# with. `splent product:env --merge` and `splent product:build` both read
-# this, so dev and deploy see the same values.
-#
-# Types map to what an env file can hold: true becomes "true", a list
-# becomes a comma separated string. Keys ending in _HOST_PORT get the
-# product's port offset, so two products can run at once.
 [tool.splent.config]
 # The OAuth app registered at https://github.com/settings/developers.
 # Without both values GitHub sign-in is off: the app logs a warning at start,
@@ -86,13 +64,6 @@ GITHUB_CLIENT_SECRET = ""
 # address, which then has to be confirmed by mail.
 GITHUB_SCOPE = "user:email"
 
-# ── Parameters ────────────────────────────────────────────────────────────────
-# The type of each key above, which product:validate checks a product's
-# value against and the framework (1.22.0 and later) resolves at boot:
-# default < product < environment. An older framework ignores it. deploy:
-# the deployment's .env decides it; derivation: the product decides it, and
-# an environment that changes it is drift. A secret never goes in a
-# committed file: product:validate refuses it in the product's pyproject.
 [tool.splent.config_schema]
 GITHUB_CLIENT_ID = { type = "str", bind = "deploy", help = "The client ID of the OAuth app registered at https://github.com/settings/developers." }
 GITHUB_CLIENT_SECRET = { type = "secret", help = "The client secret of that OAuth app." }
