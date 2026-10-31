@@ -7,9 +7,6 @@ github_bp = create_blueprint(__name__)
 
 
 def init_feature(app):
-    from splent_io.splent_feature_github.config import inject_config
-
-    inject_config(app)
     # GitHub on identities' registry: identities runs the sign-in, the
     # callback, the connect and the opening of new accounts.
     register_github(app)
