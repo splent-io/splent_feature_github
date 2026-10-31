@@ -133,12 +133,13 @@ def test_login_page_offers_github_before_orcid(test_client):
         assert block.index("/github/login") < block.index("/orcid/login")
 
 
-def test_signup_page_offers_github_after_the_form(test_client):
+def test_signup_page_offers_github_before_the_form(test_client):
+    # The quick way in, first (UXA-47).
     html = _signup_page(test_client)
 
     block = _providers_block(html, "signup-providers")
     assert "/github/login" in block
-    assert html.index("</form>", html.index('name="submit"')) < html.index("btn-github")
+    assert html.index("btn-github") < html.index('name="submit"')
     if "/orcid/login" in block:
         assert block.index("/github/login") < block.index("/orcid/login")
 

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-23 14:28+0000\n"
+"POT-Creation-Date: 2026-10-31 02:14+0000\n"
 "PO-Revision-Date: 2026-10-21 00:18+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -18,18 +18,24 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: src/splent_io/splent_feature_github/services.py:50
+#: src/splent_io/splent_feature_github/services.py:53
 #, python-format
 msgid "%(provider)s did not say who you are. Please try again."
 msgstr "%(provider)s no dijo quién eres. Inténtalo de nuevo."
+
+#: src/splent_io/splent_feature_github/templates/hooks/github_login_button.html:6
+msgid "Continue with GitHub"
+msgstr "Continuar con GitHub"
 
 #: src/splent_io/splent_feature_github/templates/hooks/github_profile_row.html:18
 msgid "Disconnect"
 msgstr "Desconectar"
 
+#: src/splent_io/splent_feature_github/templates/hooks/github_profile_row.html:24
+msgid "Set a password to disconnect it"
+msgstr "Establece una contraseña para desconectarla"
+
 #: src/splent_io/splent_feature_github/templates/hooks/github_profile_row.html:33
 msgid "Connect GitHub"
 msgstr "Conectar GitHub"
 
-msgid "Set a password to disconnect it"
-msgstr "Establece una contraseña para desconectarla"

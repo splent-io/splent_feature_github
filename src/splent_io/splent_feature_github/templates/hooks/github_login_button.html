@@ -3,5 +3,5 @@
    GitHub's in any shell. #}
 <a href="{{ url_for('github.login', next=next_url) if next_url else url_for('github.login') }}"
 class="btn btn-github d-flex align-items-center">
-    GitHub
+    {{ _("Continue with GitHub") }}
 </a>

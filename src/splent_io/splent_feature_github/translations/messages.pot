@@ -1,0 +1,40 @@
+# Translations template for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-10-31 02:14+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: src/splent_io/splent_feature_github/services.py:53
+#, python-format
+msgid "%(provider)s did not say who you are. Please try again."
+msgstr ""
+
+#: src/splent_io/splent_feature_github/templates/hooks/github_login_button.html:6
+msgid "Continue with GitHub"
+msgstr ""
+
+#: src/splent_io/splent_feature_github/templates/hooks/github_profile_row.html:18
+msgid "Disconnect"
+msgstr ""
+
+#: src/splent_io/splent_feature_github/templates/hooks/github_profile_row.html:24
+msgid "Set a password to disconnect it"
+msgstr ""
+
+#: src/splent_io/splent_feature_github/templates/hooks/github_profile_row.html:33
+msgid "Connect GitHub"
+msgstr ""
+
