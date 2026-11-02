@@ -46,11 +46,11 @@
 /* The profile row: the linked account in a field that reads as fixed, or a
    link to connect one that looks like the same field. */
 .form-control.github-identity__field {
-  background-color: #f8f9fa;
+  background-color: var(--bs-tertiary-bg, #f8f9fa);
 }
 
 .form-control.github-identity__connect {
-  color: #495057;
+  color: var(--bs-secondary-color, #495057);
   cursor: pointer;
 }
 
