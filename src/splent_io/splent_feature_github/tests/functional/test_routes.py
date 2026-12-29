@@ -170,6 +170,7 @@ def test_without_credentials_github_is_not_available(test_client):
 # --- sign-in ------------------------------------------------------------
 
 
+@pytest.mark.opens_accounts
 def test_an_unlinked_account_asks_for_the_details_of_a_new_one(test_client, github):
     response = _github_round_trip(test_client)
 
@@ -186,6 +187,7 @@ def test_an_unlinked_account_asks_for_the_details_of_a_new_one(test_client, gith
     assert 'value="Grace Hopper"' in html
 
 
+@pytest.mark.opens_accounts
 def test_a_verified_address_opens_an_active_account_and_signs_in(
     test_client, github, mailbox
 ):
@@ -204,6 +206,7 @@ def test_a_verified_address_opens_an_active_account_and_signs_in(
         assert (profile.name, profile.surname) == ("Grace", "Hopper")
 
 
+@pytest.mark.opens_accounts
 def test_the_second_sign_in_returns_to_the_same_account(test_client, github, mailbox):
     _sign_up(test_client, name="Grace")
     account_id = _logged_in_user_id(test_client)
@@ -216,6 +219,7 @@ def test_the_second_sign_in_returns_to_the_same_account(test_client, github, mai
     assert _count_users(test_client) == 1
 
 
+@pytest.mark.opens_accounts
 def test_a_renamed_github_account_keeps_its_link(test_client, github, mailbox):
     _sign_up(test_client, name="Grace")
     test_client.get("/logout")
@@ -226,6 +230,7 @@ def test_a_renamed_github_account_keeps_its_link(test_client, github, mailbox):
     assert _identity(test_client).provider_username == "amazinggrace"
 
 
+@pytest.mark.opens_accounts
 def test_an_offsite_next_url_is_ignored(test_client, github, mailbox):
     _sign_up(test_client, name="Grace")
     test_client.get("/logout")
@@ -237,6 +242,7 @@ def test_an_offsite_next_url_is_ignored(test_client, github, mailbox):
     assert "evil.example" not in response.location
 
 
+@pytest.mark.opens_accounts
 def test_a_verified_address_with_an_account_opens_nothing(test_client, github, mailbox):
     """GitHub verified the address, but nothing proves the account here
     is the same person's: no account is opened, and nothing is linked."""
@@ -253,6 +259,7 @@ def test_a_verified_address_with_an_account_opens_nothing(test_client, github, m
     assert EMAIL not in message
 
 
+@pytest.mark.opens_accounts
 def test_without_a_verified_address_one_is_asked_for(test_client, github, mailbox):
     github.emails = [{"email": "x@example.com", "primary": True, "verified": False}]
 
@@ -262,6 +269,7 @@ def test_without_a_verified_address_one_is_asked_for(test_client, github, mailbo
     assert 'name="email"' in html
 
 
+@pytest.mark.opens_accounts
 def test_a_typed_address_is_not_verified(test_client, test_app, github, mailbox):
     github.emails = []
 
@@ -289,6 +297,7 @@ def test_a_typed_address_is_not_verified(test_client, test_app, github, mailbox)
     assert _identity(test_client).provider_email_verified is None
 
 
+@pytest.mark.opens_accounts
 def test_emails_github_refuses_to_list_are_none(test_client, github, mailbox):
     github.status["user/emails"] = 403
 
@@ -364,6 +373,7 @@ def test_connecting_a_github_account_with_another_address_keeps_no_proof(
     assert _identity(test_client).provider_email_verified is None
 
 
+@pytest.mark.opens_accounts
 def test_a_github_account_linked_elsewhere_cannot_be_connected(
     test_client, github, mailbox
 ):
@@ -380,6 +390,7 @@ def test_a_github_account_linked_elsewhere_cannot_be_connected(
     )
 
 
+@pytest.mark.opens_accounts
 def test_disconnecting_github_stops_it_from_signing_in(test_client, github):
     account_id = _signup_with_email(test_client)
     _login(test_client)
@@ -520,6 +531,7 @@ def test_the_button_carries_no_inline_style(test_client):
     assert "style=" not in _tag_with_class(html, "btn-github")
 
 
+@pytest.mark.opens_accounts
 def test_an_account_github_opened_sets_a_password_before_disconnecting_it(
     test_client, github, mailbox
 ):
