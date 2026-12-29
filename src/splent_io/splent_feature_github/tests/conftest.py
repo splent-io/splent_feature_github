@@ -28,6 +28,7 @@ def _signup_it_needs(request):
     if "signup" not in request.getfixturevalue("test_app").blueprints:
         pytest.skip("this product does not install signup")
 
+
 #: What GitHub's /user answers, unless a test says otherwise.
 USER = {"id": 707070, "login": "gracehopper", "name": "Grace Hopper", "email": None}
 #: And its /user/emails: the primary address, verified.
